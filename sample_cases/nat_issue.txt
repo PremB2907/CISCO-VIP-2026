@@ -1,0 +1,19 @@
+Symptom:
+Hosts on the private LAN cannot access the Internet. Pings to the router's inside IP work, but pings to external IP addresses fail. NAT translations table is completely empty.
+
+Topology Notes:
+Inside interface Gi0/0 and outside interface Se0/1/0 have inside/outside designations swapped (Gi0/0 set as 'ip nat outside', Se0/1/0 set as 'ip nat inside').
+
+Cisco Command Logs:
+Router# show ip nat translations
+(Output is empty)
+
+Router# show running-config interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+ ip nat outside
+
+Router# show running-config interface Serial0/1/0
+interface Serial0/1/0
+ ip address 203.0.113.2 255.255.255.252
+ ip nat inside

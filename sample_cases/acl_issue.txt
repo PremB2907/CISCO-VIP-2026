@@ -1,0 +1,18 @@
+Symptom:
+Clients on the corporate network (192.168.1.0/24) can ping the external Web Server (203.0.113.80) and resolve its DNS name, but cannot browse to the webpage.
+
+Topology Notes:
+Router WAN Serial0/1/0 has access list 101 applied OUT. Access list permits ICMP but doesn't permit TCP 80 or 443.
+
+Cisco Command Logs:
+Router# show access-lists
+Extended IP access list 101
+    10 permit icmp 192.168.1.0 0.0.0.255 any
+    20 deny ip any any (145 matches)
+
+Router# show ip interface Serial0/1/0
+Serial0/1/0 is up, line protocol is up
+  Internet address is 203.0.113.2/30
+  Outgoing Common Access List is not set
+  Outgoing access list is 101
+  Inbound access list is not set

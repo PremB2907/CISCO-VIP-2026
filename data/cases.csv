@@ -1,0 +1,467 @@
+case_id,title,category,symptom,topology_note,show_outputs,expected_fault,expected_osi_layer,concept_tag,severity,expected_next_command,expected_fix
+VLAN_01,Access Port Assigned to Wrong VLAN,VLAN,"PC-A in the Finance department cannot reach the Finance Server. Other PCs in the same physical room can reach their servers, but they are in the Sales department.",PC-A (192.168.10.15/24) is connected to switch port Fa0/5. The Finance Server is on VLAN 10 (192.168.10.100/24). Sales is on VLAN 20.,"Switch# show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Fa0/1, Fa0/2, Fa0/3, Fa0/4
+10   Finance                          active    Fa0/6, Fa0/7, Fa0/8
+20   Sales                            active    Fa0/5, Fa0/9, Fa0/10
+99   Management                       active
+
+Switch# show interfaces Fa0/5 switchport
+Name: Fa0/5
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Administrative Access VLAN: 20 (Sales)
+Operational Access VLAN: 20 (Sales)
+",Switch port Fa0/5 is assigned to VLAN 20 (Sales) instead of VLAN 10 (Finance).,Layer 2,VLAN Assignment,Medium,show vlan brief,"Configure Fa0/5 as an access port in VLAN 10:
+interface Fa0/5
+ switchport access vlan 10"
+VLAN_02,Trunk Link Missing Finance VLAN,VLAN,Finance users on Switch-2 cannot communicate with the Finance Server connected to Switch-1. Sales users on Switch-2 can communicate with Sales Server on Switch-1.,Switch-1 and Switch-2 are connected via trunk port Gi0/1. Finance is VLAN 10. Sales is VLAN 20.,"Switch-2# show interfaces trunk
+Port        Mode         Encapsulation  Status        Native vlan
+Gi0/1       on           802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Gi0/1       1,20,99
+
+Port        Vlans allowed and active in management domain
+Gi0/1       1,20,99
+",VLAN 10 is missing from the list of allowed VLANs on the trunk link Gi0/1 on Switch-2.,Layer 2,Trunk Allowed List,High,show interfaces trunk,"Allow VLAN 10 on the trunk interface Gi0/1:
+interface Gi0/1
+ switchport trunk allowed vlan add 10"
+VLAN_03,Native VLAN Mismatch causing CDPL-4-NATIVE_VLAN_MISMATCH,VLAN,"Intermittent network performance drop, local switch console shows Native VLAN Mismatch syslog messages, and administrative control traffic is dropped.","Switch-A and Switch-B are connected via Gig0/1. Switch-A has Native VLAN configured as 99, Switch-B has Native VLAN as 1 (default).","Switch-A# show interfaces Gi0/1 trunk
+Port        Mode         Encapsulation  Status        Native vlan
+Gi0/1       on           802.1q         trunking      99
+
+Switch-B# show interfaces Gi0/1 trunk
+Port        Mode         Encapsulation  Status        Native vlan
+Gi0/1       on           802.1q         trunking      1
+
+Syslog Output:
+%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on GigabitEthernet0/1 (99), with Switch-B GigabitEthernet0/1 (1).",Native VLAN mismatch on the trunk link between Switch-A (VLAN 99) and Switch-B (VLAN 1).,Layer 2,Native VLAN Mismatch,Medium,show interfaces trunk,"Configure both ends of the trunk to use the same Native VLAN. For example, on Switch-B:
+interface Gi0/1
+ switchport trunk native vlan 99"
+VLAN_04,Finance VLAN Deleted,VLAN,"All Finance devices (on VLAN 10) have completely lost local and internet connectivity. Their ports are up, but no traffic passes.",Finance devices are connected to Fa0/10 through Fa0/15 on Switch-1. Finance VLAN is VLAN 10.,"Switch-1# show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Fa0/1, Fa0/2, Fa0/3, Fa0/4
+20   Sales                            active    Fa0/5, Fa0/6, Fa0/7, Fa0/8
+99   Management                       active
+
+Switch-1# show running-config interface Fa0/10
+interface FastEthernet0/10
+ switchport access vlan 10
+ switchport mode access
+","VLAN 10 has been deleted from the switch database, placing all assigned ports (including Fa0/10) into an inactive/orphaned state.",Layer 2,Missing VLAN Definition,High,show vlan brief,"Recreate VLAN 10 in the switch configuration:
+vlan 10
+ name Finance"
+GATEWAY_01,Wrong Default Gateway Configured on Host,Gateway/IP,PC-1 can ping PC-2 on the local subnet (192.168.1.0/24) but cannot ping the local Server or access the Internet (which are on remote subnets).,PC-1 IP: 192.168.1.50/24. Router LAN (default gateway): 192.168.1.1. Server is at 10.0.0.100.,"PC-1> ipconfig
+Physical Address. . . . . . . . . : 0060.2F3E.AA11
+IP Address. . . . . . . . . . . . : 192.168.1.50
+Subnet Mask . . . . . . . . . . . : 255.255.255.0
+Default Gateway . . . . . . . . . : 192.168.1.254
+
+Router# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual up                    up
+GigabitEthernet0/1     10.0.0.1        YES manual up                    up",The default gateway on PC-1 is misconfigured as 192.168.1.254 instead of 192.168.1.1.,Layer 3,Default Gateway,High,show ip interface brief,Correct the default gateway setting on PC-1's IP configuration panel to 192.168.1.1.
+GATEWAY_02,Duplicate IP Address Conflict,Gateway/IP,"PC-A experiences highly unstable connectivity. Pings to the default gateway succeed intermittently, but often drop. ARP conflict warnings are visible on the OS.",PC-A IP is static 192.168.1.10/24. Network Printer is also statically configured at 192.168.1.10/24. Gateway is 192.168.1.1.,"PC-A> ping 192.168.1.1
+Pinging 192.168.1.1 with 32 bytes of data:
+Reply from 192.168.1.1: bytes=32 time=1ms TTL=64
+Request timed out.
+Reply from 192.168.1.1: bytes=32 time=2ms TTL=64
+Request timed out.
+
+Router# show ip arp
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  192.168.1.1             -   0001.96C2.D401  ARPA   GigabitEthernet0/0
+Internet  192.168.1.10            0   0060.2F3E.AA11  ARPA   GigabitEthernet0/0
+Internet  192.168.1.10            0   00D0.D31A.88FF  ARPA   GigabitEthernet0/0",IP address conflict: PC-A (MAC 0060.2F3E.AA11) and the Network Printer (MAC 00D0.D31A.88FF) are both configured with IP address 192.168.1.10.,Layer 3,IP Address Conflict,Medium,show ip arp,"Change the IP address of PC-A or the Network Printer to an unused address, e.g., 192.168.1.11, or switch to DHCP."
+GATEWAY_03,Default Gateway Outside Subnet,Gateway/IP,"PC-B is unable to reach any external network. Pings to 8.8.8.8 fail, and it cannot even ping its default gateway IP address.","PC-B IP: 192.168.1.50, Subnet Mask: 255.255.255.0. Default Gateway configured: 192.168.2.1.","PC-B> ipconfig
+IP Address. . . . . . . . . . . . : 192.168.1.50
+Subnet Mask . . . . . . . . . . . : 255.255.255.0
+Default Gateway . . . . . . . . . : 192.168.2.1
+
+Router# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual up                    up","The default gateway IP 192.168.2.1 is outside the subnet of PC-B's IP configuration (192.168.1.0/24), making the gateway unreachable.",Layer 3,Gateway Subnet Mismatch,High,show ip interface brief,Configure PC-B's default gateway to be inside its subnet: 192.168.1.1.
+DHCP_01,Missing IP Helper-Address for DHCP Relay,DHCP,PCs in VLAN 10 fail to acquire an IP address and autoconfigure with 169.254.x.x (APIPA). The DHCP server is located in VLAN 50.,DHCP Server: 192.168.50.5/24. Router Sub-interface Gi0/0.10 handles VLAN 10 (192.168.10.1/24). No helper address is set on Gi0/0.10.,"PC-V10> ipconfig
+IP Address. . . . . . . . . . . . : 169.254.12.34
+Subnet Mask . . . . . . . . . . . : 255.255.0.0
+Default Gateway . . . . . . . . . : 0.0.0.0
+
+Router# show running-config interface GigabitEthernet0/0.10
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+! (Note: No ip helper-address is configured)",The router interface GigabitEthernet0/0.10 lacks the 'ip helper-address' command to forward DHCP broadcasts as unicasts to the DHCP Server (192.168.50.5).,Layer 3,DHCP Relay,High,show running-config interface GigabitEthernet0/0.10,"Add the ip helper-address under sub-interface GigabitEthernet0/0.10:
+interface GigabitEthernet0/0.10
+ ip helper-address 192.168.50.5"
+DHCP_02,DHCP Pool Lacks Default Router Config,DHCP,"PCs in the LAN receive valid IP addresses and DNS configuration via DHCP, but cannot access any external websites or remote servers. Pinging the local gateway fails.",DHCP Server is the local Router. Router LAN IP: 192.168.1.1. DHCP pool name: LOCAL_POOL.,"PC-1> ipconfig
+IP Address. . . . . . . . . . . . : 192.168.1.15
+Subnet Mask . . . . . . . . . . . : 255.255.255.0
+Default Gateway . . . . . . . . . : 0.0.0.0
+
+Router# show running-config | section ip dhcp pool
+ip dhcp pool LOCAL_POOL
+ network 192.168.1.0 255.255.255.0
+ dns-server 8.8.8.8","The DHCP pool configuration on the router is missing the 'default-router' parameter, so clients do not receive a default gateway.",Layer 7,DHCP Configuration,High,show running-config | section ip dhcp pool,"Configure the default-router in the DHCP pool:
+ip dhcp pool LOCAL_POOL
+ default-router 192.168.1.1"
+DHCP_03,DHCP Address Pool Exhaustion,DHCP,"Newly connected laptops in the training room cannot get an IP address (getting APIPA IPs) while older, already connected laptops work fine.","DHCP Pool subnet is 192.168.10.0/28 (only 14 assignable IPs). Excluded addresses are .1 to .5, leaving only 9 available IP addresses. 9 devices are connected.","Router# show ip dhcp binding
+IP address       Client-ID/              Lease expiration        Type
+                 Hardware address
+192.168.10.6     0001.96C2.D401          August 15 2026 12:00 PM Automatic
+192.168.10.7     0002.16C2.D402          August 15 2026 12:10 PM Automatic
+192.168.10.8     0003.26C2.D403          August 15 2026 12:20 PM Automatic
+192.168.10.9     0004.36C2.D404          August 15 2026 12:30 PM Automatic
+192.168.10.10    0005.46C2.D405          August 15 2026 12:40 PM Automatic
+192.168.10.11    0006.56C2.D406          August 15 2026 12:50 PM Automatic
+192.168.10.12    0007.66C2.D407          August 15 2026 01:00 PM Automatic
+192.168.10.13    0008.76C2.D408          August 15 2026 01:10 PM Automatic
+192.168.10.14    0009.86C2.D409          August 15 2026 01:20 PM Automatic
+(Total of 9 active bindings, max capacity of pool reached)
+
+Router# show ip dhcp pool
+Pool LOCAL_TRAINING :
+ Utilization mark is 100
+ Current index is 192.168.10.14
+ IP address range          Max-Address      Leased addresses
+ 192.168.10.1             192.168.10.14    9","DHCP address pool exhaustion: The subnet mask /28 restricts the available IP scope, and all available addresses are allocated.",Layer 7,DHCP Address Scope,Medium,show ip dhcp pool,"Expand the DHCP pool scope by changing the subnet configuration (e.g., to a /24 network) or clearing inactive bindings."
+DHCP_04,DHCP Pool Missing Network Configuration,DHCP,"The DHCP service is enabled on the Router, but no client on the LAN can acquire an IP address. They all receive APIPA addresses.",Router LAN Gi0/0 is 192.168.1.1/24. DHCP pool name 'OFFICE'.,"Router# show running-config | section ip dhcp pool
+ip dhcp pool OFFICE
+ default-router 192.168.1.1
+ dns-server 8.8.8.8
+
+Router# show ip dhcp pool
+Pool OFFICE :
+ Utilization mark is 0
+ Current index is 0.0.0.0
+ IP address range          Max-Address      Leased addresses
+ (Empty)","The DHCP pool 'OFFICE' is missing the 'network' command, so the pool has no range of IP addresses to lease.",Layer 7,DHCP Configuration,High,show running-config | section ip dhcp pool,"Add the network subnet under the DHCP pool configuration:
+ip dhcp pool OFFICE
+ network 192.168.1.0 255.255.255.0"
+DNS_01,Incorrect DNS IP configured on client,DNS,"PC can ping external IP addresses (e.g., 8.8.8.8 or 203.0.113.1) but fails to load web pages using domain names like www.cisco.com.","Real DNS Server is at 8.8.8.8. PC IP is static, but has its DNS server configured as 192.168.1.253 (where no DNS service exists).","PC> ipconfig /all
+IP Address. . . . . . . . . . . . : 192.168.1.100
+Subnet Mask . . . . . . . . . . . : 255.255.255.0
+Default Gateway . . . . . . . . . : 192.168.1.1
+DNS Servers . . . . . . . . . . . : 192.168.1.253
+
+PC> nslookup www.cisco.com
+DNS request timed out.
+    timeout was 2 seconds.
+*** Can't find server address for 192.168.1.253","Incorrect DNS server IP configured on the client (192.168.1.253), which leads to failed DNS name resolution.",Layer 7,DNS Server Configuration,Medium,nslookup www.cisco.com,"Change the client's DNS settings to point to a valid DNS server, e.g., 8.8.8.8."
+DNS_02,DNS Server Unreachable via Route Drop,DNS,"Clients report that they cannot resolve hostnames, and pinging the DNS server at 172.16.10.10 fails with 'Destination Host Unreachable'.",DNS Server IP: 172.16.10.10. Router LAN: 192.168.1.1. Router exit WAN interface is down.,"Router# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual up                    up
+Serial0/1/0            203.0.113.2     YES manual administratively down down
+
+Router# show ip route
+Gateway of last resort is not set
+
+C    192.168.1.0/24 is directly connected, GigabitEthernet0/0
+L    192.168.1.1/32 is directly connected, GigabitEthernet0/0","The DNS server is unreachable because the router's WAN serial interface is administratively down, removing the route to the DNS server subnet.",Layer 3,DNS Server Reachability,High,show ip interface brief,"Bring up the serial interface Serial0/1/0:
+interface Serial0/1/0
+ no shutdown"
+DNS_03,DNS Lookup Disabled on Router,DNS,Network administrator cannot ping external domain names from the Router console (e.g. ping cisco.com fails with 'Translating cisco.com... domain server (255.255.255.255) % Unrecognized host').,Cisco Router. DNS resolution is disabled via 'no ip domain-lookup'.,"Router# ping cisco.com
+Translating ""cisco.com""...domain server (255.255.255.255)
+% Unrecognized host or address, or protocol not running.
+
+Router# show running-config | include domain
+no ip domain-lookup",DNS resolution is disabled on the router itself because the configuration contains 'no ip domain-lookup'.,Layer 7,Device DNS Resolution,Low,show running-config | include domain-lookup,"Enable domain lookup on the router config:
+ip domain-lookup
+ip name-server 8.8.8.8"
+ROUTING_01,Missing Static Route to Remote Network,Static Routing,"Branch PC (192.168.20.10) cannot communicate with Headquarters Server (10.10.10.100). The Branch router can reach Headquarters, but returns 'U.U.U' when pinging the Server.",Branch Router is Router-1 (WAN 172.16.1.1). HQ Router is Router-2 (WAN 172.16.1.2). Router-1 has LAN 192.168.20.0/24. Router-2 has LAN 10.10.10.0/24. Router-1 routing table lacks 10.10.10.0/24.,"Router-1# show ip route
+Gateway of last resort is not set
+
+      172.16.0.0/16 is subnetted, 1 subnets
+C        172.16.1.0 is directly connected, Serial0/1/0
+      192.168.20.0/24 is subnetted, 1 subnets
+C        192.168.20.0 is directly connected, GigabitEthernet0/0
+
+Router-1# ping 10.10.10.100
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 10.10.10.100, timeout is 2 seconds:
+.....
+Success rate is 0 percent (0/5)",Router-1 has no static route or default route to reach the HQ subnet 10.10.10.0/24.,Layer 3,Static Route Definition,High,show ip route,"Add a static route to the 10.10.10.0/24 subnet on Router-1 pointing to Router-2's WAN IP:
+ip route 10.10.10.0 255.255.255.0 172.16.1.2"
+ROUTING_02,Static Route Next-Hop IP Misconfigured,Static Routing,"Branch office cannot reach the central database server. Pings from Branch Router WAN interface to Headquarters WAN interface succeed, but traffic to remote LANs is dropped.","HQ WAN interface is 172.16.1.2. Branch static route config is: ip route 10.10.10.0 255.255.255.0 172.16.1.22 (typo in next hop, .22 instead of .2).","Branch# show running-config | include ip route
+ip route 10.10.10.0 255.255.255.0 172.16.1.22
+
+Branch# show ip route
+Gateway of last resort is not set
+      172.16.0.0/16 is subnetted, 1 subnets
+C        172.16.1.0 is directly connected, Serial0/1/0
+(Static route to 10.10.10.0/24 is NOT active because the next-hop 172.16.1.22 is unreachable/unresolved)",The static route next-hop IP is misconfigured as 172.16.1.22 (should be 172.16.1.2). This next-hop address does not exist on the WAN subnet.,Layer 3,Route Next-Hop Address,High,show running-config | include ip route,"Remove the incorrect route and add the correct one:
+no ip route 10.10.10.0 255.255.255.0 172.16.1.22
+ip route 10.10.10.0 255.255.255.0 172.16.1.2"
+ROUTING_03,Static Route Exit Interface Down,Static Routing,Main office loses communication with the warehouse branch network (192.168.50.0/24). Pings to hosts in that subnet fail immediately.,Route is configured as: ip route 192.168.50.0 255.255.255.0 Serial0/1/0. Serial0/1/0 is down.,"Router-Main# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual up                    up
+Serial0/1/0            203.0.113.1     YES manual down                  down
+
+Router-Main# show ip route
+Gateway of last resort is not set
+C    192.168.1.0/24 is directly connected, GigabitEthernet0/0
+(Route to 192.168.50.0/24 is missing from routing table because Serial0/1/0 exit interface is down)",The static route to 192.168.50.0/24 is disabled and missing from the routing table because its configured exit interface Serial0/1/0 is in a 'down/down' state.,Layer 1,Exit Interface State,High,show ip interface brief,"Investigate physical layer issues on the Serial connection, or bring up the interface if it was administratively disabled."
+INTERVLAN_01,Router Sub-interface Missing encapsulation dot1Q,Inter-VLAN Routing,"PCs in VLAN 10 and VLAN 20 can reach their respective sub-interfaces, but cannot ping each other. The router fails to route traffic between the VLAN subnets.","Router-on-a-stick topology. Gi0/0.10 (VLAN 10, 192.168.10.1/24) has IP address set, but lacks 'encapsulation dot1Q 10' under config.","Router# show running-config interface GigabitEthernet0/0.10
+interface GigabitEthernet0/0.10
+ ip address 192.168.10.1 255.255.255.0
+! (Note: Encapsulation dot1q command is missing)
+
+Router# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     unassigned      YES unset  up                    up
+GigabitEthernet0/0.10  192.168.10.1    YES manual up                    down
+GigabitEthernet0/0.20  192.168.20.1    YES manual up                    up","Sub-interface GigabitEthernet0/0.10 is missing the encapsulation protocol ('encapsulation dot1Q 10'), causing the line protocol to remain down.",Layer 2,Trunk Encapsulation,High,show running-config interface GigabitEthernet0/0.10,"Configure encapsulation on the router's sub-interface:
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0"
+INTERVLAN_02,Router Sub-interface Administratively Down,Inter-VLAN Routing,Hosts in VLAN 20 (Marketing) have lost connection to all other VLANs and the Internet. Hosts in VLAN 10 (Finance) work fine.,Router sub-interface Gi0/0.20 is configured for VLAN 20 but is administratively down.,"Router# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     unassigned      YES unset  up                    up
+GigabitEthernet0/0.10  192.168.10.1    YES manual up                    up
+GigabitEthernet0/0.20  192.168.20.1    YES manual administratively down down",Router sub-interface GigabitEthernet0/0.20 (the default gateway for VLAN 20) is administratively down.,Layer 1,Interface State,High,show ip interface brief,"Bring up the parent or sub-interface on the router. Since it is a sub-interface, verify the parent is up and perform a 'no shutdown' on the interface:
+interface GigabitEthernet0/0
+ no shutdown
+interface GigabitEthernet0/0.20
+ no shutdown"
+INTERVLAN_03,Sub-interface IP Address in Wrong Subnet,Inter-VLAN Routing,"VLAN 30 clients cannot reach their default gateway (192.168.30.1) or any other network resources, despite the switch port to the router being a trunk.",VLAN 30 subnet is 192.168.30.0/24. Sub-interface Gi0/0.30 has IP address configured as 192.168.3.1/24 (typo in 3rd octet).,"Router# show running-config interface GigabitEthernet0/0.30
+interface GigabitEthernet0/0.30
+ encapsulation dot1Q 30
+ ip address 192.168.3.1 255.255.255.0
+
+PC-V30> ipconfig
+IP Address. . . . . . . . . . . . : 192.168.30.15
+Subnet Mask . . . . . . . . . . . : 255.255.255.0
+Default Gateway . . . . . . . . . : 192.168.30.1","The router sub-interface Gi0/0.30 IP address is misconfigured as 192.168.3.1/24 instead of 192.168.30.1/24, making it in a different subnet than the VLAN 30 hosts.",Layer 3,Subnet Configuration Mismatch,High,show running-config interface GigabitEthernet0/0.30,"Change the IP address on sub-interface Gi0/0.30 to the correct default gateway address:
+interface GigabitEthernet0/0.30
+ ip address 192.168.30.1 255.255.255.0"
+INTERVLAN_04,Switch Link to Router Not Configured as Trunk,Inter-VLAN Routing,All inter-VLAN communications are down. PCs in VLAN 10 and VLAN 20 can ping hosts in their own VLAN but cannot route to the other VLAN.,Switch port Fa0/24 connects to Router port Gi0/0. Switch port is configured in access mode (VLAN 1) instead of trunk mode.,"Switch# show interfaces Fa0/24 switchport
+Name: Fa0/24
+Switchport: Enabled
+Administrative Mode: dynamic auto
+Operational Mode: static access
+Administrative Access VLAN: 1 (default)
+Operational Access VLAN: 1 (default)
+Administrative Trunking Encapsulation: dot1q
+Negotiation of Trunking: On","Switch port Fa0/24 connecting to the router-on-a-stick is configured as an access port (VLAN 1) instead of a trunk port, dropping tagged VLAN frames.",Layer 2,Trunk Mode Configuration,High,show interfaces Fa0/24 switchport,"Configure the switch interface Fa0/24 as a trunk port:
+interface Fa0/24
+ switchport mode trunk"
+ACL_01,Access List Blocking HTTP/HTTPS Traffic,ACL,"Clients on the corporate network (192.168.1.0/24) can ping the external Web Server (203.0.113.80) and resolve its DNS name, but cannot browse to the webpage.",Router WAN Serial0/1/0 has access list 101 applied OUT. Access list permits ICMP but doesn't permit TCP 80 or 443.,"Router# show access-lists
+Extended IP access list 101
+    10 permit icmp 192.168.1.0 0.0.0.255 any
+    20 deny ip any any (145 matches)
+
+Router# show ip interface Serial0/1/0
+Serial0/1/0 is up, line protocol is up
+  Internet address is 203.0.113.2/30
+  Outgoing Common Access List is not set
+  Outgoing access list is 101
+  Inbound access list is not set",Access control list 101 applied on Serial0/1/0 OUT denies all TCP traffic (including port 80 and 443) due to the implicit deny.,Layer 4,ACL Traffic Blocking,Medium,show access-lists,"Add permit rules for HTTP and HTTPS in access-list 101:
+access-list 101 permit tcp 192.168.1.0 0.0.0.255 any eq 80
+access-list 101 permit tcp 192.168.1.0 0.0.0.255 any eq 443"
+ACL_02,Access List Applied in Wrong Direction,ACL,"Administrative host in VLAN 99 (192.168.99.10) is blocked from SSHing into the core switch, despite the ACL configured to permit SSH from VLAN 99.","Switch interface Vlan99 has ACL 102 applied IN, but it should be applied OUT or the permit statement directions are swapped.","Router# show access-lists
+Extended IP access list 102
+    10 permit tcp any 192.168.99.0 0.0.0.255 eq 22
+    20 deny ip any any (58 matches)
+
+Router# show ip interface GigabitEthernet0/0.99
+GigabitEthernet0/0.99 is up, line protocol is up
+  IP address 192.168.99.1
+  Inbound access list is 102
+  Outbound access list is not set","ACL 102 is applied INBOUND on GigabitEthernet0/0.99. The rule permits tcp from 'any' to '192.168.99.0 eq 22', but inbound traffic to the sub-interface has the source IP in the 192.168.99.0 range and destination IP as remote. Thus, it is blocked.",Layer 4,ACL Direction,High,show access-lists,"Correct the ACL rules or application direction. Under interface GigabitEthernet0/0.99:
+interface GigabitEthernet0/0.99
+ no ip access-group 102 in
+ ip access-group 102 out"
+ACL_03,Incorrect ACL Wildcard Mask,ACL,"Hosts in subnet 192.168.1.128/25 are unable to access the web server, even though the administrator intended to permit all local subnets.","Access list is: access-list 10 permit 192.168.1.0 0.0.0.127. Wildcard mask 0.0.0.127 only permits the first half of the /24 (192.168.1.0 - .127), blocking the second half.","Router# show access-lists
+Standard IP access list 10
+    10 permit 192.168.1.0, wildcard bits 0.0.0.127 (42 matches)
+
+Router# show running-config | include ip access-group
+ ip access-group 10 out","The wildcard mask in ACL 10 (0.0.0.127) restricts permit access to IPs 192.168.1.0 to 192.168.1.127, blocking hosts with IPs above .127.",Layer 3,ACL Wildcard Mask,Medium,show access-lists,"Modify access list 10 to cover the whole class C subnet with wildcard mask 0.0.0.255:
+no access-list 10
+access-list 10 permit 192.168.1.0 0.0.0.255"
+ACL_04,Implicit Deny Blocking DNS Traffic,ACL,"After implementing a security ACL to restrict server access, PCs can no longer resolve any domain names, although they can still ping servers by IP address.",ACL 105 permits TCP web traffic but lacks UDP port 53 permit. Implicit deny blocks the DNS replies.,"Router# show access-lists
+Extended IP access list 105
+    10 permit tcp 192.168.1.0 0.0.0.255 any eq 80
+    20 permit tcp 192.168.1.0 0.0.0.255 any eq 443
+    30 deny ip any any (241 matches)","The ACL 105 is blocking DNS traffic (UDP port 53) because it only permits web traffic (ports 80 and 443), and the implicit deny blocks all other traffic.",Layer 4,ACL Implicit Deny,High,show access-lists,"Add a permit statement for DNS (UDP port 53) to the access list:
+access-list 105 permit udp any any eq 53
+access-list 105 permit udp any eq 53 any"
+NAT_01,Inside and Outside NAT Interfaces Swapped,NAT,"Hosts on the private LAN cannot access the Internet. Pings to the router's inside IP work, but pings to external IP addresses fail. NAT translations table is completely empty.","Inside interface Gi0/0 and outside interface Se0/1/0 have inside/outside designations swapped (Gi0/0 set as 'ip nat outside', Se0/1/0 set as 'ip nat inside').","Router# show ip nat translations
+(Output is empty)
+
+Router# show running-config interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+ ip nat outside
+
+Router# show running-config interface Serial0/1/0
+interface Serial0/1/0
+ ip address 203.0.113.2 255.255.255.252
+ ip nat inside",The NAT inside and outside designations are swapped: the LAN interface is configured as 'ip nat outside' and the WAN interface is configured as 'ip nat inside'.,Layer 3,NAT Boundary,High,show running-config,"Swap the NAT designations on the interfaces:
+interface GigabitEthernet0/0
+ no ip nat outside
+ ip nat inside
+interface Serial0/1/0
+ no ip nat inside
+ ip nat outside"
+NAT_02,NAT Translation Pool Subnet Mismatch,NAT,Only the first few hosts can connect to the Internet; others fail. Pings to 8.8.8.8 fail for most users. Show command indicates zero active translations for new requests.,"NAT pool 'PUBLIC_POOL' is defined with an incorrect IP range that doesn't match the WAN sub-interface subnet, or NAT overload is missing.","Router# show running-config | include ip nat pool
+ip nat pool PUBLIC_POOL 203.0.113.10 203.0.113.14 netmask 255.255.255.240
+ip nat inside source list 1 pool PUBLIC_POOL
+! (Note: Missing the 'overload' keyword at the end)
+
+Router# show ip nat statistics
+Total active translations: 5 (5 static, 0 dynamic)
+Peak translations: 5
+Outside interfaces: Serial0/1/0
+Inside interfaces: GigabitEthernet0/0
+Expired translations: 12","Dynamic NAT configuration is missing the 'overload' keyword (PAT), which limits translations to the 5 addresses in the pool, leading to address exhaustion.",Layer 3,NAT Overload PAT,High,show ip nat statistics,"Add the 'overload' keyword to the NAT source list mapping to enable Port Address Translation (PAT):
+ip nat inside source list 1 pool PUBLIC_POOL overload"
+NAT_03,NAT ACL Does Not Match Inside Subnet,NAT,Hosts in a newly added office subnet (192.168.20.0/24) cannot reach the Internet. Hosts in the old subnet (192.168.1.0/24) work fine. NAT translation table shows entries only for 192.168.1.x.,NAT ACL 1 only permits 192.168.1.0/24. It needs to include 192.168.20.0/24.,"Router# show access-lists 1
+Standard IP access list 1
+    10 permit 192.168.1.0, wildcard bits 0.0.0.255 (154 matches)
+
+Router# show running-config | include ip nat inside source
+ip nat inside source list 1 interface Serial0/1/0 overload","The NAT access control list (ACL 1) only permits the 192.168.1.0/24 subnet, leaving the 192.168.20.0/24 subnet untranslated.",Layer 3,NAT ACL Reference,Medium,show access-lists 1,"Add a permit statement for the new subnet in access-list 1:
+access-list 1 permit 192.168.20.0 0.0.0.255"
+WIRELESS_01,SSID WPA2 Pre-Shared Key Mismatch,Wireless,Laptops in the office show 'Unable to connect to this network' when trying to connect to the 'Corporate-Wifi' SSID.,WLC SSID: 'Corporate-Wifi'. WLC config has PSK as 'Cisco12345'. Clients are configured with PSK 'Cisco123'.,"WLC# show wlan summary
+WLAN ID  WLAN Profile Name    SSID                  Status    Security Policy
+-------  -----------------    --------------------  --------  -------------------
+1        Corp-Wifi            Corporate-Wifi        Enabled   [WPA2][Auth(PSK)]
+
+WLC# show wlan 1 security
+Security Policy: [WPA2][Auth(PSK)]
+Pre-Shared Key: Cisco12345",WPA2 Pre-Shared Key mismatch between the client configuration ('Cisco123') and the Wireless LAN Controller ('Cisco12345').,Layer 2,Wireless Security,Medium,show wlan summary,Update the wireless client profiles with the correct Pre-Shared Key: 'Cisco12345'.
+WIRELESS_02,Lightweight AP Fails to Associate due to Option 43,Wireless,"Newly installed Lightweight Access Points (LAPs) fail to register with the Wireless LAN Controller (WLC). The LAPs power on and connect, but their status light flashes green.",WLC IP is 10.10.10.5. DHCP pool LOCAL_LAN is configured on the router but lacks option 43 (which tells LAPs where the WLC is).,"LAP-1# show capwap client status
+Connection State: Discovering WLC...
+Discovery Method: DHCP Option 43 (Failed: Option 43 not received)
+
+Router# show running-config | section ip dhcp pool
+ip dhcp pool LOCAL_LAN
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 8.8.8.8","The DHCP pool on the router is missing Option 43, preventing the Lightweight APs from discovering the IP address of the WLC (10.10.10.5).",Layer 7,DHCP Option 43,High,show running-config | section ip dhcp pool,"Configure DHCP Option 43 on the DHCP pool pointing to the WLC IP address:
+ip dhcp pool LOCAL_LAN
+ option 43 hex f1040a0a0a05"
+RAI_01,Intentionally Incorrect: AI says ACL issue (Should be Missing Route),Static Routing,"PC-1 cannot ping PC-2 on a remote network (192.168.5.10). Gateway is reachable. AI engine returns that an ACL is blocking the traffic, citing matches on the deny rule.",Host can reach default gateway. Destination network is 192.168.5.0/24. Routing table shows NO route to 192.168.5.0/24. An ACL exists on the interface but has 0 deny matches for this subnet.,"Router# show ip route
+Gateway of last resort is not set
+
+C    192.168.1.0/24 is directly connected, GigabitEthernet0/0
+C    10.1.1.0/30 is directly connected, Serial0/1/0
+
+Router# show access-lists
+Extended IP access list SECURE_ACL
+    10 permit tcp any any eq 80
+    20 deny ip any any (0 matches)","Missing route: The destination network 192.168.5.0/24 is not present in the routing table. (AI incorrectly diagnosed as an ACL issue because it saw SECURE_ACL configured, ignoring that the route itself is missing).",Layer 3,Static Route Definition,High,show ip route,"Add static route to 192.168.5.0/24 on the router:
+ip route 192.168.5.0 255.255.255.0 10.1.1.2"
+RAI_02,Intentionally Incorrect: AI says DNS failure (Should be DHCP DNS server mismatch),DHCP,Clients on VLAN 10 report they cannot access websites by name. AI claims the local DNS server is offline or crashed.,"DHCP Server is local router. The DHCP pool is distributing 192.168.10.250 as the DNS server, but the actual DNS server is 8.8.8.8. The DNS server itself is online.","PC-1> ipconfig /all
+IP Address. . . . . . . . . . . . : 192.168.10.15
+Subnet Mask . . . . . . . . . . . : 255.255.255.0
+DNS Servers . . . . . . . . . . . : 192.168.10.250
+
+Router# show running-config | section ip dhcp pool
+ip dhcp pool VLAN10_POOL
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 192.168.10.250",DHCP is distributing an incorrect DNS server IP address (192.168.10.250 instead of 8.8.8.8) to the clients. (AI mistakenly blames the DNS server itself for being offline).,Layer 7,DHCP DNS Configuration,High,show running-config | section ip dhcp pool,"Correct the dns-server configuration in the DHCP pool to 8.8.8.8:
+ip dhcp pool VLAN10_POOL
+ no dns-server 192.168.10.250
+ dns-server 8.8.8.8"
+RAI_03,Intentionally Incorrect: AI says VLAN Mismatch (Should be Administratively Down Interface),VLAN,PC-Finance connected to port Fa0/10 cannot reach anything. AI reports a VLAN mismatch on the link because trunk allowed list doesn't include VLAN 10.,"Fa0/10 is assigned to VLAN 10. However, interface Fa0/10 is administratively shut down.","Switch# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+FastEthernet0/10       unassigned      YES unset  administratively down down
+FastEthernet0/11       unassigned      YES unset  up                    up
+
+Switch# show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+10   Finance                          active    Fa0/10, Fa0/12","Interface FastEthernet0/10 is administratively shut down. (AI incorrectly diagnosed a VLAN/trunk issue because the port is in VLAN 10, ignoring that the port status is administratively down).",Layer 1,Interface Shutdown,Medium,show ip interface brief,"Enable the switch port:
+interface FastEthernet0/10
+ no shutdown"
+RAI_04,Intentionally Incorrect: AI says NAT issue (Should be Swapped NAT Inside/Outside),NAT,LAN hosts cannot browse the web. AI claims NAT translation pool is exhausted because there are no dynamic translation entries.,Inside interface Gi0/0 and outside interface Serial0/1/0 have inside/outside designations swapped.,"Router# show running-config interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+ ip nat outside
+
+Router# show running-config interface Serial0/1/0
+interface Serial0/1/0
+ ip address 203.0.113.2 255.255.255.252
+ ip nat inside","NAT inside and outside boundaries are reversed. (AI blames pool exhaustion because it sees 0 active translations, failing to notice the interface configs are swapped).",Layer 3,NAT Boundaries,High,show running-config,"Swap the NAT designations on the interfaces:
+interface GigabitEthernet0/0
+ no ip nat outside
+ ip nat inside
+interface Serial0/1/0
+ no ip nat inside
+ ip nat outside"
+RAI_05,Intentionally Incorrect: AI says Routing issue (Should be ACL blocking traffic),ACL,Host 192.168.1.15 cannot reach web server 192.168.5.50. AI claims there is a missing static route on the core router.,Route to 192.168.5.0/24 exists in the routing table. An ACL named SECURE_IN is applied to Gi0/1 and blocks traffic from 192.168.1.15.,"Router# show ip route
+S*   0.0.0.0/0 [1/0] via 203.0.113.1
+C    192.168.1.0/24 is directly connected, GigabitEthernet0/0
+S    192.168.5.0/24 [1/0] via 192.168.1.2
+
+Router# show access-lists SECURE_IN
+Extended IP access list SECURE_IN
+    10 deny ip host 192.168.1.15 any (34 matches)
+    20 permit ip any any","Access control list SECURE_IN blocks all traffic from host 192.168.1.15. (AI incorrectly diagnosed a routing issue, missing the active ACL deny entry).",Layer 4,ACL Traffic Filtering,High,show access-lists SECURE_IN,"Remove or modify the deny statement in access-list SECURE_IN:
+ip access-list extended SECURE_IN
+ no 10 deny ip host 192.168.1.15 any"
+VLAN_05,Trunk Link Configured as Access Mode,VLAN,Trunk link between core switch and distribution switch is down. No VLAN traffic flows between switches.,"Gi0/1 on Switch-A is set to access mode, Gi0/1 on Switch-B is trunk.","Switch-A# show interfaces Gi0/1 switchport
+Name: Gi0/1
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Administrative Access VLAN: 1 (default)
+Operational Access VLAN: 1 (default)",Trunk port Gi0/1 on Switch-A is misconfigured in access mode instead of trunk mode.,Layer 2,Trunk Port Mode Mismatch,High,show interfaces Gi0/1 switchport,"Change interface Gi0/1 to trunk mode on Switch-A:
+interface Gi0/1
+ switchport mode trunk"
+GATEWAY_04,Router LAN Interface Shutdown,Gateway/IP,All devices on the local subnet cannot access the local gateway or external networks. Pings to 192.168.1.1 fail.,Router GigabitEthernet0/0 is configured with 192.168.1.1/24 but is administratively down.,"Router# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual administratively down down",The router LAN interface (default gateway) GigabitEthernet0/0 is administratively shut down.,Layer 1,Interface Shutdown,High,show ip interface brief,"Enable the router interface GigabitEthernet0/0:
+interface GigabitEthernet0/0
+ no shutdown"
+DHCP_05,DHCP Service Disabled Globally,DHCP,"DHCP pool and interfaces are configured properly on the router, but LAN clients still cannot get an IP address.",DHCP service is disabled globally on the router using 'no service dhcp'.,"Router# show running-config | include dhcp
+no service dhcp
+ip dhcp pool LOCAL_POOL
+ network 192.168.1.0 255.255.255.0",DHCP service is disabled globally on the router configuration via 'no service dhcp'.,Layer 7,Service Enable/Disable,High,show running-config | include service dhcp,"Enable the DHCP service globally on the router:
+service dhcp"
+DNS_04,DNS Server IP Outside Route Path,DNS,Hosts cannot resolve names. Pinging the DNS server at 8.8.4.4 returns 'Request timed out'. Static route exists but points to down interface.,"DNS IP is 8.8.4.4. Static route to 8.8.4.4 points to Serial0/1/0, which is down.","Router# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+Serial0/1/0            203.0.113.2     YES manual down                  down
+
+Router# show ip route
+Gateway of last resort is not set
+S    8.8.4.4/32 [1/0] via Serial0/1/0",Static route to DNS server 8.8.4.4 uses exit interface Serial0/1/0 which is down.,Layer 3,Route Reachability,High,show ip route,Restore the WAN interface Serial0/1/0 or configure an alternate routing path to the internet.
+ROUTING_04,Recursive Routing Failure,Static Routing,"Static route to remote office (192.168.30.0/24) is configured, but pings fail and traceroute shows route drop at the first hop.","Static route is: ip route 192.168.30.0 255.255.255.0 10.5.5.5. However, there is no route in the routing table explaining how to reach 10.5.5.5.","Router# show ip route
+Gateway of last resort is not set
+
+C    192.168.1.0/24 is directly connected, GigabitEthernet0/0
+(Route to 192.168.30.0/24 is missing because next-hop 10.5.5.5 is not reachable and route lookup fails)","Static route next-hop 10.5.5.5 is not resolvable in the routing table, causing recursive routing failure.",Layer 3,Recursive Route Lookup,High,show ip route,Add a route to reach the next-hop subnet 10.5.5.0/24 or configure the static route next-hop to a directly connected neighbor.
+INTERVLAN_05,Sub-interface Encapsulation VLAN ID Mismatch,Inter-VLAN Routing,Hosts on VLAN 10 cannot ping their default gateway (192.168.10.1).,"Sub-interface is Gi0/0.10, but encapsulation command is 'encapsulation dot1Q 100' (typo in VLAN ID, 100 instead of 10).","Router# show running-config interface GigabitEthernet0/0.10
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 100
+ ip address 192.168.10.1 255.255.255.0",VLAN encapsulation mismatch: Router sub-interface Gi0/0.10 is configured with encapsulation dot1Q 100 instead of VLAN 10.,Layer 2,VLAN Tagging Mismatch,High,show running-config interface GigabitEthernet0/0.10,"Correct the encapsulation VLAN ID to 10 on the sub-interface:
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10"
+ACL_05,ACL Blocking OSPF Routing Updates,ACL,"OSPF routing adjacency is stuck in INIT or down, and routers are not exchange routing tables. Pings between router interfaces succeed.",ACL 100 blocks OSPF multicast address 224.0.0.5 or 224.0.0.6 (IP protocol 89).,"Router# show ip ospf neighbor
+(Empty output)
+
+Router# show access-lists 100
+Extended IP access list 100
+    10 permit tcp any any
+    20 permit udp any any
+    30 permit icmp any any
+    40 deny ip any any (532 matches)",ACL 100 blocks OSPF routing protocol traffic (IP protocol 89 / ospf) because it is not explicitly permitted before the deny all rule.,Layer 4,ACL Routing Protocol Blocking,High,show access-lists 100,"Permit OSPF traffic in the access list:
+access-list 100 permit ospf any any"
+NAT_04,NAT Pool Configuration Missing Netmask,NAT,"Dynamic NAT configuration command fails on input or is missing from running-config, preventing internet access.",IP NAT pool is missing the prefix-length or netmask parameter.,"Router# show ip nat statistics
+Dynamic mappings: (None)
+
+Router# show running-config | include ip nat pool
+(Command does not appear in running configuration)",The NAT pool configuration was rejected by the router parser because the netmask or prefix-length parameter was omitted.,Layer 3,NAT Pool Configuration,High,show running-config,"Reconfigure the NAT pool with the proper netmask configuration:
+ip nat pool PUBLIC_POOL 203.0.113.10 203.0.113.14 netmask 255.255.255.240"
+WIRELESS_03,WLC Management Interface Down,Wireless,"Wireless clients cannot associate, and the administrator cannot ping the Wireless LAN Controller (WLC) management IP 192.168.100.5.",WLC port connected to switch is down.,"Switch# show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+FastEthernet0/20       unassigned      YES unset  down                  down
+(Port FastEthernet0/20 connects to the WLC management port)","The switch port Fa0/20 connecting to the Wireless LAN Controller is down, making the WLC unreachable.",Layer 1,Physical Port State,High,show ip interface brief,"Verify cables and power on the WLC, and enable switch interface Fa0/20:
+interface FastEthernet0/20
+ no shutdown"

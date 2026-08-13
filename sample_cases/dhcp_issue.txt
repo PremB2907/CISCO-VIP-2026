@@ -1,0 +1,18 @@
+Symptom:
+PCs in VLAN 10 fail to acquire an IP address and autoconfigure with 169.254.x.x (APIPA). The DHCP server is located in VLAN 50.
+
+Topology Notes:
+DHCP Server: 192.168.50.5/24. Router Sub-interface Gi0/0.10 handles VLAN 10 (192.168.10.1/24). No helper address is set on Gi0/0.10.
+
+Cisco Command Logs:
+PC-V10> ipconfig
+Physical Address. . . . . . . . . : 0060.2F3E.AA11
+IP Address. . . . . . . . . . . . : 169.254.12.34
+Subnet Mask . . . . . . . . . . . : 255.255.0.0
+Default Gateway . . . . . . . . . : 0.0.0.0
+
+Router# show running-config interface GigabitEthernet0/0.10
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+! (Note: No ip helper-address is configured)

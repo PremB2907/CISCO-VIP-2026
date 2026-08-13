@@ -1,0 +1,20 @@
+Symptom:
+Branch PC (192.168.20.10) cannot communicate with Headquarters Server (10.10.10.100). The Branch router can reach Headquarters, but returns 'U.U.U' when pinging the Server.
+
+Topology Notes:
+Branch Router is Router-1 (WAN 172.16.1.1). HQ Router is Router-2 (WAN 172.16.1.2). Router-1 has LAN 192.168.20.0/24. Router-2 has LAN 10.10.10.0/24. Router-1 routing table lacks 10.10.10.0/24.
+
+Cisco Command Logs:
+Router-1# show ip route
+Gateway of last resort is not set
+
+      172.16.0.0/16 is subnetted, 1 subnets
+C        172.16.1.0 is directly connected, Serial0/1/0
+      192.168.20.0/24 is subnetted, 1 subnets
+C        192.168.20.0 is directly connected, GigabitEthernet0/0
+
+Router-1# ping 10.10.10.100
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 10.10.10.100, timeout is 2 seconds:
+.....
+Success rate is 0 percent (0/5)

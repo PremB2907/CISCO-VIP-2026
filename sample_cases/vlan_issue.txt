@@ -1,0 +1,22 @@
+Symptom:
+PC-A in the Finance department cannot reach the Finance Server. Other PCs in the same physical room can reach their servers, but they are in the Sales department.
+
+Topology Notes:
+PC-A (192.168.10.15/24) is connected to switch port Fa0/5. The Finance Server is on VLAN 10 (192.168.10.100/24). Sales is on VLAN 20.
+
+Cisco Command Logs:
+Switch# show vlan brief
+VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Fa0/1, Fa0/2, Fa0/3, Fa0/4
+10   Finance                          active    Fa0/6, Fa0/7, Fa0/8
+20   Sales                            active    Fa0/5, Fa0/9, Fa0/10
+99   Management                       active
+
+Switch# show interfaces Fa0/5 switchport
+Name: Fa0/5
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Administrative Access VLAN: 20 (Sales)
+Operational Access VLAN: 20 (Sales)
