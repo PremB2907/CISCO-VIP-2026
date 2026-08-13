@@ -14,34 +14,117 @@ st.set_page_config(
 # Custom css for dark mode & clean styling
 st.markdown("""
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Syne:wght@700;800&display=swap');
+
+    /* Global Font Override */
+    html, body, [class*="css"], .stMarkdown, .stText, p, span, li, a, label {
+        font-family: 'Space Mono', monospace !important;
+        color: #E2E8F0 !important;
+    }
+
+    h1, h2, h3, h4, h5, h6, [data-testid="stHeader"] {
+        font-family: 'Syne', sans-serif !important;
+        font-weight: 800 !important;
+        text-transform: uppercase;
+        color: #FF5F1F !important; /* Cyber Orange */
+    }
+
+    /* Grid layout background */
+    .stApp {
+        background-color: #0A0D10 !important;
+        background-image: radial-gradient(#1E2638 1.5px, transparent 1.5px) !important;
+        background-size: 24px 24px !important;
+    }
+
+    /* Neo-Brutalist metric blocks and containers */
+    div.stAlert, div.stExpander, div[data-testid="stMetric"], .stDataFrame, div[data-testid="stExpander"] {
+        border: 3px solid #000000 !important;
+        box-shadow: 6px 6px 0px 0px #00FF66 !important; /* Cyber green flat shadow */
+        border-radius: 0px !important;
+        background-color: #121820 !important;
+    }
+
+    /* Metric internal text color */
+    div[data-testid="stMetric"] label, div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+        color: #00FF66 !important;
+        font-family: 'Space Mono', monospace !important;
+    }
+
+    /* KPI custom cards */
     .kpi-card {
-        background-color: #1e222b;
+        background-color: #121820;
         padding: 20px;
-        border-radius: 10px;
-        border-left: 5px solid #00cc96;
-        margin-bottom: 10px;
+        border: 3px solid #000000;
+        border-radius: 0px;
+        box-shadow: 6px 6px 0px 0px #00FF66; /* Neo Green */
+        margin-bottom: 15px;
     }
     .kpi-card-warning {
-        background-color: #1e222b;
+        background-color: #121820;
         padding: 20px;
-        border-radius: 10px;
-        border-left: 5px solid #fecb52;
-        margin-bottom: 10px;
+        border: 3px solid #000000;
+        border-radius: 0px;
+        box-shadow: 6px 6px 0px 0px #FFFF00; /* Neo Yellow */
+        margin-bottom: 15px;
     }
     .kpi-card-danger {
-        background-color: #1e222b;
+        background-color: #121820;
         padding: 20px;
-        border-radius: 10px;
-        border-left: 5px solid #ef553b;
-        margin-bottom: 10px;
+        border: 3px solid #000000;
+        border-radius: 0px;
+        box-shadow: 6px 6px 0px 0px #FF3366; /* Cyber Red */
+        margin-bottom: 15px;
     }
     .flow-step {
-        background-color: #11151c;
-        padding: 10px;
-        border-radius: 5px;
+        background-color: #121820;
+        padding: 12px;
+        border: 3px solid #000000;
+        border-radius: 0px;
+        box-shadow: 4px 4px 0px 0px #00E5FF; /* Cyan shadow */
         text-align: center;
         font-weight: bold;
-        border: 1px solid #2d3139;
+        font-family: 'Space Mono', monospace;
+    }
+
+    /* Inputs fields styling */
+    div[data-baseweb="input"], div[data-baseweb="textarea"], textarea {
+        border: 3px solid #000000 !important;
+        border-radius: 0px !important;
+        background-color: #0F141C !important;
+        color: #00FF66 !important;
+        box-shadow: 4px 4px 0px 0px #00E5FF !important; /* Cyan */
+    }
+
+    /* Override buttons to be brutalist blocky */
+    .stButton > button, div[data-testid="stFormSubmitButton"] > button {
+        border: 3px solid #000000 !important;
+        border-radius: 0px !important;
+        background-color: #FF5F1F !important; /* Cyber Orange */
+        color: #000000 !important;
+        font-weight: 800 !important;
+        text-transform: uppercase !important;
+        box-shadow: 5px 5px 0px 0px #000000 !important;
+        transition: all 0.1s ease !important;
+    }
+
+    .stButton > button:hover {
+        background-color: #00FF66 !important; /* Cyber Green */
+        color: #000000 !important;
+        transform: translate(3px, 3px) !important;
+        box-shadow: 2px 2px 0px 0px #000000 !important;
+    }
+
+    /* Sidebar customize */
+    section[data-testid="stSidebar"] {
+        border-right: 4px solid #000000 !important;
+        background-color: #0E1217 !important;
+    }
+    
+    /* Divider line */
+    hr {
+        border-top: 3px solid #000000 !important;
+        box-shadow: 0px 4px 0px 0px #FF5F1F !important;
+        margin: 25px 0 !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -133,7 +216,7 @@ def render_overview():
     
     col_d1, col_d2 = st.columns(2)
     with col_d1:
-        if st.button("🔌 Launch Demo Case: Inter-VLAN Routing Mismatch (INTERVLAN_01)", use_container_width=True):
+        if st.button("🔌 Launch Demo Case: Inter-VLAN Routing Mismatch (INTERVLAN_01)", width="stretch"):
             cases_df = pd.read_csv("data/cases.csv")
             case_data = cases_df[cases_df["case_id"] == "INTERVLAN_01"].iloc[0]
             st.session_state["active_case_id"] = "INTERVLAN_01"
@@ -145,7 +228,7 @@ def render_overview():
             st.rerun()
             
     with col_d2:
-        if st.button("🛡️ Launch Demo Case: ACL Traffic Blocking (ACL_01)", use_container_width=True):
+        if st.button("🛡️ Launch Demo Case: ACL Traffic Blocking (ACL_01)", width="stretch"):
             cases_df = pd.read_csv("data/cases.csv")
             case_data = cases_df[cases_df["case_id"] == "ACL_01"].iloc[0]
             st.session_state["active_case_id"] = "ACL_01"
@@ -174,17 +257,17 @@ def render_analytics():
     # Graphs in Grid
     col_g1, col_g2 = st.columns(2)
     with col_g1:
-        st.plotly_chart(generate_category_chart(cases_df), use_container_width=True)
+        st.plotly_chart(generate_category_chart(cases_df), width="stretch")
     with col_g2:
-        st.plotly_chart(generate_severity_chart(cases_df), use_container_width=True)
+        st.plotly_chart(generate_severity_chart(cases_df), width="stretch")
         
     col_g3, col_g4 = st.columns(2)
     with col_g3:
-        st.plotly_chart(generate_osi_chart(cases_df), use_container_width=True)
+        st.plotly_chart(generate_osi_chart(cases_df), width="stretch")
     with col_g4:
-        st.plotly_chart(generate_agreement_chart(rai_log_df), use_container_width=True)
+        st.plotly_chart(generate_agreement_chart(rai_log_df), width="stretch")
         
-    st.plotly_chart(generate_rule_failure_chart(history_df), use_container_width=True)
+    st.plotly_chart(generate_rule_failure_chart(history_df), width="stretch")
 
 
 def render_responsible_ai():

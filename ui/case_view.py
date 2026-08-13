@@ -40,7 +40,7 @@ def render_case_view():
     display_df = filtered_df[["case_id", "title", "category", "severity", "expected_osi_layer", "concept_tag"]]
     display_df.columns = ["ID", "Title", "Category", "Severity", "OSI Layer", "Concept"]
     
-    st.dataframe(display_df, use_container_width=True, hide_index=True)
+    st.dataframe(display_df, width="stretch", hide_index=True)
     
     # Case Selector
     st.markdown("---")

@@ -40,7 +40,7 @@ def render_review_view():
             "reviewer_comment": "Reviewer Comment",
             "timestamp": "Timestamp"
         },
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
     
@@ -51,5 +51,5 @@ def render_review_view():
         data=csv_data,
         file_name="responsible_ai_log_export.csv",
         mime="text/csv",
-        use_container_width=True
+        width="stretch"
     )

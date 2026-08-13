@@ -117,9 +117,9 @@ def render_diagnosis_view():
     
     col_b1, col_b2 = st.columns(2)
     with col_b1:
-        diagnose_clicked = st.button("🔍 Diagnose Network Connection", type="primary", use_container_width=True)
+        diagnose_clicked = st.button("🔍 Diagnose Network Connection", type="primary", width="stretch")
     with col_b2:
-        if st.button("🗑 Clear Inputs", use_container_width=True):
+        if st.button("🗑 Clear Inputs", width="stretch"):
             st.session_state["active_case_id"] = ""
             st.session_state["active_symptom"] = ""
             st.session_state["active_topology"] = ""
@@ -273,20 +273,20 @@ def render_diagnosis_view():
             col_rev1, col_rev2, col_rev3 = st.columns(3)
             
             with col_rev1:
-                if st.button("✅ ACCEPT Diagnosis", type="primary", use_container_width=True):
+                if st.button("✅ ACCEPT Diagnosis", type="primary", width="stretch"):
                     log_review(last_case_id, ai_data.root_cause, "ACCEPT", ai_data.root_cause, comment)
                     st.session_state["review_completed"] = True
                     st.rerun()
             with col_rev2:
                 # Custom popover/expander for edits
-                with st.popover("✏️ EDIT & APPROVE", use_container_width=True):
+                with st.popover("✏️ EDIT & APPROVE", width="stretch"):
                     edited_cause = st.text_input("Corrected Root Cause", value=ai_data.root_cause)
-                    if st.button("Submit Corrected Diagnosis", use_container_width=True):
+                    if st.button("Submit Corrected Diagnosis", width="stretch"):
                         log_review(last_case_id, ai_data.root_cause, "EDIT", edited_cause, comment)
                         st.session_state["review_completed"] = True
                         st.rerun()
             with col_rev3:
-                if st.button("❌ REJECT Diagnosis", use_container_width=True):
+                if st.button("❌ REJECT Diagnosis", width="stretch"):
                     log_review(last_case_id, ai_data.root_cause, "REJECT", "Rejected / Invalid Diagnosis", comment)
                     st.session_state["review_completed"] = True
                     st.rerun()
